@@ -95,8 +95,8 @@ Si CPython stocke séparément une représentation UTF-8 en cache, `sys.getsizeo
 
 > N.B. En Python, la valeur du point de code le plus grand possible peut être obtenue avec la constante `sys.maxunicode`.
 > Pour les versions conventionnelles de Python, elle vaut `1’114’111 = 2²⁰ + 2¹⁶ - 1`.
-> CircuitPython n’implémente pas la constante `sys.maxunicode`, mais il ne retourne pas d’erreur lorsqu’on exécute la commande `chr(1_114_111)`.
-> J’ai testé avec [CircuitPython 8.2.9 sur Lolin S2 Mini] qui utilise Python 3.4.0.
+> Lors de mon essai avec [CircuitPython 8.2.9 sur Lolin S2 Mini], `sys.maxunicode` n’était pas disponible, mais `chr(1_114_111)` s’exécutait sans erreur.
+> CircuitPython est une implémentation dérivée de MicroPython. La valeur `3.4.0` indiquée par `sys.version_info` correspond à la version du langage annoncée par cette implémentation ; la version de CircuitPython est `8.2.9`.
 
 [CircuitPython 8.2.9 sur Lolin S2 Mini]: https://circuitpython.org/board/lolin_s2_mini/
 

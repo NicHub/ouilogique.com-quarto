@@ -9,167 +9,131 @@ lang: fr
 layout: page
 lightbox: auto
 pagetitle: '{{< meta title >}}'
-title: Comment quadrupler la taille d’une chaine en lui ajoutant un seul caractère ?
+title: Comment un seul caractère peut-il presque quadrupler la taille d’une chaine en CPython ?
 ---
 
-Dans cet article, nous allons découvrir qu’avec Python, il est possible de quadrupler la mémoire nécessaire à une chaine en ne lui ajoutant qu’un seul caractère.
+Ajoutons `😈` à une chaine de 1’000 lettres `A`.
+En CPython 3.12 sur 64 bits, la taille de l’objet passe de 1’041 à 4’064 octets. Pourtant, le même ajout n’allonge le fichier UTF-8 que de 4 octets. D’où vient l’écart ?
 
-Les versions utilisées pour les tests sont :
-
--   Python 3.11.6
--   Python 3.12.1
-
-L’OS est macOS Sonoma 14.2.1 et les interpréteurs Python ont été installés avec [Homebrew].
+Les essais d’origine ont été réalisés avec CPython 3.11.6 et 3.12.1 sur macOS Sonoma 14.2.1, avec des interpréteurs 64 bits installés via [Homebrew].
+Les tailles d’objets ci-dessous sont propres à ces configurations.
 
 [Homebrew]: https://brew.sh/
 
-> N.B. J’aurais bien voulu tester sur CircuitPython sur un ESP32, malheureusement, la fonction `sys.getsizeof()` n’existe pas sur cette plateforme.
+> N.B. La version de CircuitPython dont je disposais sur ESP32 ne proposait pas `sys.getsizeof()`.
 
-L’idée m’est venue d’écrire cet article à la suite d’une [question sur Stackoverflow] concernant la comparaison entre la taille de deux chaines : une chaine dans un fichier UTF-8 stocké sur un disque et la même chaine dans une variable Python de type `string`.
-L’auteur s’étonne que la taille en mémoire soit 4 fois plus grande que celle sur disque.
-Mais est-ce si surprenant ?
-Voyons cela d’un peu plus près.
+L’idée de cet article vient d’une [question sur Stack Overflow] : après la lecture en mode texte d’un fichier italien d’environ 500 Mo, l’auteur observe une consommation mémoire d’environ 2 Go pour le processus Python.
+Pour comprendre cet écart, distinguons la taille de l’objet `str`, celle des données encodées et la mémoire du processus entier.
 
-[question sur Stackoverflow]: https://stackoverflow.com/q/77310610/3057377
+[question sur Stack Overflow]: https://stackoverflow.com/q/77310610/3057377
 
 ## Différences de tailles
 
-Il faut d’abord savoir que Python enregistre les chaines avec des caractères codés sur 1, 2 ou 4 octets, mais tous les caractères d’une même chaine doivent être codés avec le même nombre d’octets.
-C’est “l’encodage à taille fixe” ou _“fixed-width encoding”_ en anglais.
+Dans la [représentation compacte de CPython](https://peps.python.org/pep-0393/), tous les **points de code** d’une même `str` occupent la même largeur.
+Pour une chaine non vide, cette largeur dépend du point de code le plus élevé : 1 octet jusqu’à `U+00FF`, 2 octets de `U+0100` à `U+FFFF`, et 4 octets de `U+10000` à `U+10FFFF`.
+Il s’agit d’un choix de stockage interne de CPython.
+`len(s)` compte les points de code de `s` ; un caractère perçu peut en regrouper plusieurs.
 
-En UTF-8, les choses sont un peu différentes, les caractères d’une chaine sont stockés sur 1, 2, 3 ou 4 octets, mais il est possible d’utiliser des caractères codés avec des nombres différents d’octets dans la même chaine.
-C’est “l’encodage à taille variable”, ou _“variable-width encoding”_ en anglais.
+En UTF-8, la longueur de chaque point de code encodable est de 1, 2, 3 ou 4 octets, indépendamment du reste du texte.
+Pour un tel texte, `len(s.encode("utf-8"))` mesure la longueur des données encodées, sans ajouter de signature (_Byte Order Mark_ ou BOM).
+[`sys.getsizeof(s)`](https://docs.python.org/fr/3.12/library/sys.html#sys.getsizeof) mesure la taille en octets attribuée à l’objet `s`, en-tête compris. Ce n’est pas une mesure de la consommation totale de RAM.
 
-Cette différence entre taille fixe et taille variable a une conséquence intéressante : il est possible de quadrupler la taille d’une chaine en mémoire en lui ajoutant un seul caractère.
-Voici comment.
+## Premier cas : 1’000 lettres `A`
 
-## Cas où la taille est (presque) identique en Python et UTF-8
-
-Tout d’abord, créons une chaine contenant 1000 fois le même caractère codé sur 1 octet, par exemple le caractère `A` (`chr(65)`) et regardons la taille du résultat.
+La lettre `A` (`U+0041`, soit `chr(65)`) tient sur un octet aussi bien dans une chaine ASCII compacte de CPython qu’en UTF-8.
 
 ```python
 import os
 import sys
 
-print("# chaine                         : 1000 * chr(65)")
-s1 = 1000 * chr(65)
-print(f"taille de la chaine python (RAM) : {sys.getsizeof(s1)} octets")
-# 1049 avec Python 3.11
-# 1041 avec Python 3.12
-print(type(s1))
-# <class 'str'>
+s1 = "A" * 1_000
+print(len(s1))            # 1000 points de code
+print(sys.getsizeof(s1))  # 1049 octets en CPython 3.11, 1041 en 3.12
 ```
 
-On voit que cette chaine fait un peu plus que 1000 octets.
-Les 1000 premiers octets sont utilisés pour les 1000 caractères `A` et les quelques octets restants sont utilisés pour enregistrer des métadonnées.
-Mais laissons ça de côté pour l’instant.
+Les 1’000 lettres occupent 1’000 octets.
+Elles sont précédées de l’en-tête (48 octets en 3.11, 40 en 3.12) et suivies d’un terminateur nul d’un octet, qui ne fait pas partie du texte.
 
-Convertissons maintenant cette chaine en sa représentation UTF-8.
+Encodons maintenant `s1` en UTF-8. Le résultat est un objet `bytes`, une séquence immuable d’octets.
 
 ```python
 s1u = s1.encode("utf-8")
-print(f"taille de la chaine utf-8 (RAM)  : {sys.getsizeof(s1u)} octets")
-# 1033 Python 3.11 et 3.12
-print(type(s1u))
-# <class 'bytes'>
+print(len(s1u))            # 1000 octets de données UTF-8
+print(sys.getsizeof(s1u))  # 1033 octets dans les deux versions
 ```
 
-On constate que la taille de la chaine codée en UTF-8 et stockée en mémoire vive est d’environ 1000 octets.
-Comme pour la chaine précédente, Python ajoute quelques octets pour les métadonnées.
-Cette chaîne est stockée avec le type `bytes`, c’est-à-dire une séquence d’octets immuables.
-
-Convertissons une deuxième fois cette chaine en UTF-8 en l’enregistrant sur le disque.
+Les 33 octets supplémentaires appartiennent à l’objet `bytes` (en-tête et terminateur nul).
+Écrivons ses données, sans BOM ni saut de ligne, dans un fichier :
 
 ```python
 fname = "s1u.txt"
-with open(file=fname, mode="wt", encoding="utf-8") as _f:
-    _f.write(s1)
-print(f"taille de la chaine utf-8 (HD)   : {os.path.getsize(fname)} octets")
-# 1000 Python 3.11 et 3.12
+with open(fname, "wb") as fichier:
+    fichier.write(s1u)
+print(os.path.getsize(fname))  # 1000 octets
 ```
 
-On constate que la taille de la chaine codée en UTF-8 et stockée sur un disque dur est exactement 1000 octets.
+`os.path.getsize()` donne la longueur logique du fichier. Les blocs réservés sur le disque peuvent occuper davantage de place.
+Ici, les données de la `str`, celles de l’objet `bytes` et le contenu du fichier ont tous la même longueur : 1’000 octets.
 
-Conclusion : si on fait abstraction de la place prise par les métadonnées qui ne dépend pas de la taille de la chaine, on voit qu’une chaine qui contient plusieurs occurrences du caractère `A` a la même taille dans les trois cas : 1. en mémoire au format Python, 2. en mémoire au format UTF-8, 3. sur un disque au format UTF-8.
+## Ajoutons un seul `😈`
 
-Voyons maintenant quand cette égalité n’est plus vraie.
-
-## Quadruplons la taille de la chaine Python
-
-Ajoutons le caractère `😈` (`chr(128520)`) à notre chaine initiale et regardons quelle est la taille du résultat. À noter que ce caractère est codé sur 4 octets, autant dans une chaine Python qu’une chaine UTF-8.
+Le caractère `😈` correspond à un seul point de code, `U+1F608` (`chr(128_520)`). Puisque sa valeur dépasse `U+FFFF`, il impose une largeur de quatre octets à **tous** les points de code de la nouvelle `str`.
 
 ```python
-s2 = s1 + chr(128520)
-print(f"taille de la chaine python (RAM) : {sys.getsizeof(s2)} octets")
-# 4080 avec Python version == 3.11
-# 4064 avec Python version == 3.12
+s2 = s1 + "😈"
+print(len(s2))            # 1001 points de code
+print(sys.getsizeof(s2))  # 4080 octets en CPython 3.11, 4064 en 3.12
 ```
 
-On constate que sa taille est maintenant de 4000 octets, plus quelques octets pour les métadonnées.
-Sa taille en mémoire a donc quadruplé en ajoutant un seul caractère !
-Bingo, c’est l’effet de l’encodage à largeur fixe !
-Si un caractère de la chaine est codé sur 4 octets, alors tous les autres le seront aussi.
-On constate également que la taille des métadonnées a légèrement augmenté car les caractères seuls ne prennent que 1001 × 4 = 4004 octets.
-À noter également qu’en Python, les chaines sont immuables (_immutables_ en anglais).
-Ce n’est donc pas la chaine initiale qui a quadruplé de taille, mais une copie modifiée de celle-ci.
+Les données de `s2` occupent **1’001 × 4 = 4’004 octets** : 4’000 pour les `A` et 4 pour `😈`.
+L’en-tête d’une chaine compacte non ASCII et le terminateur de quatre octets ajoutent 76 octets en CPython 3.11 et 60 octets en 3.12, sans copie supplémentaire en cache.
+Par rapport à `s1`, la taille de l’objet est donc multipliée par **3,89** en 3.11 (4’080 / 1’049) et **3,90** en 3.12 (4’064 / 1’041).
+Les chaines sont immuables : `s2` est un nouvel objet et `s1` conserve sa taille initiale.
 
-Regardons maintenant ce qui se passe si on convertit notre nouvelle chaine en UTF-8 et qu’on mesure la taille du résultat.
+En UTF-8, l’ajout de `😈` ne change aucun des octets représentant les `A` :
 
 ```python
 s2u = s2.encode("utf-8")
-print(f"taille de la chaine utf-8 (RAM)  : {sys.getsizeof(s2u)} octets")
-# 1037 Python 3.11 et 3.12
-```
+print(len(s2u))            # 1004 octets de données UTF-8
+print(sys.getsizeof(s2u))  # 1037 octets dans les deux versions
 
-```python
 fname = "s2u.txt"
-with open(file=fname, mode="wt", encoding="utf-8") as _f:
-    _f.write(s2)
-print(f"taille de la chaine utf-8 (HD)   : {os.path.getsize(fname)} octets")
-# 1004 Python 3.11 et 3.12
+with open(fname, "wb") as fichier:
+    fichier.write(s2u)
+print(os.path.getsize(fname))  # 1004 octets
 ```
 
-**Résultat des courses, le rapport de taille entre la chaine Python et la chaine UTF-8 est donc de 4 !**
+Comparons maintenant **le même texte** dans les deux représentations : `s2` occupe 4’004 octets de données internes contre 1’004 octets de données UTF-8, soit un rapport de **3,99**.
+Avec les proportions inverses (1’000 `😈` et un `A`), les données internes occupent toujours 4’004 octets, mais l’UTF-8 en occupe 4’001 : le rapport est alors presque égal à 1.
 
-Si on refaisait l’exercice en utilisant 1000 × `😈` et 1 × `A`, on trouverait un rapport de taille proche de 1 (en faisant abstraction des métadonnées).
+Le rapport peut aussi être **inférieur à 1**. Une chaine de `é` précomposés (`U+00E9`) utilise un octet par point de code dans CPython et deux en UTF-8 : le rapport vaut **0,5**.
+De même, `€` (`U+20AC`) occupe deux octets dans une chaine composée uniquement de `€`, contre trois en UTF-8.
+Les séquences UTF-8 de trois octets correspondent aux plages `U+0800` à `U+D7FF` et `U+E000` à `U+FFFF`. Les substituts (`U+D800` à `U+DFFF`) ne sont pas encodables en UTF-8.
 
-On constate également qu’en UTF-8 la taille de s2 est 4 octets plus grande que celle de s1.
-Ceci est dû au fait qu’UTF-8 enregistre les caractères avec leur taille initiale, donc 1000 × 1 octet pour le caractère `A` et 1 × 4 octets pour le caractère `😈`.
-Comme précédemment, la chaine en mémoire prend quelques octets supplémentaires pour les métadonnées.
-
-Dans cet article, je n’ai parlé que des caractères codés sur 1 ou 4 octets, mais le raisonnement peut être étendu aux caractères codés sur 2 ou 3 octets.
-Cependant, il faut prendre quelques précautions car les plages des tailles en octets ne se confondent pas pour tous les points de code.
-Par exemple, les points de code 2048 à 65’535 sont codés sur 3 octets en UTF-8 mais sur 2 octets en Python.
-<!--
-Il y a d’autres différences qui feront l’objet d’un autre article.
--->
-
-En conclusion, le rapport entre la taille mémoire utilisée par Python et la taille en UTF-8 peut varier d’un facteur allant de 1 à 4.
-Ces chiffres ne sont pas valables pour les très petites chaines à cause de la taille des métadonnées.
-Par contre dès que les chaines sont plus grandes, ça fonctionne très bien.
-J’ai mesuré ce rapport sur une dizaine de fichiers contenant des livres entiers en français et je trouve un rapport moyen de 1.9.
+Pour une `str` compacte non vide et encodable en UTF-8, le rapport **données internes / données UTF-8** va donc de **0,5 inclus à 4 exclu**.
+Il s’approche de 4 quand on ajoute `😈` à un texte ASCII de plus en plus long, mais ne l’atteint pas : le point de code qui impose la largeur de quatre octets en CPython occupe lui aussi quatre octets en UTF-8.
+Ces bornes excluent les en-têtes, les terminateurs et les caches. Par exemple, diviser la taille de l’**objet** `s2` en CPython 3.12 par la longueur du **fichier** donne 4’064 / 1’004 ≈ **4,05**.
+Le rapport moyen d’environ 1,9 que j’avais relevé sur une dizaine de livres en français reste une observation propre à cet échantillon.
+Pour le détail du calcul, voir [Calculer la taille d’une chaine en Python](../2024-01-08-calculer-la-taille-d-une-chaine-en-python/index.qmd).
 
 ## Réponse à la question
 
-Concernant la [question sur Stackoverflow], le fichier qui posait question peut être téléchargé ici :
-<https://data.statmt.org/cc-100/it.txt.xz>.
+Dans la [question sur Stack Overflow], l’auteur donne deux mesures pour son fragment de texte italien sous CPython 3.10.11 : `len(stringu)` vaut 517’122’251 et `stringu.__sizeof__()` vaut 2’068’489’080.
+Le second nombre correspond exactement à **517’122’251 × 4 + 76** octets : quatre octets par point de code, plus l’en-tête et le terminateur.
+Cela explique pourquoi la `str` occupe à elle seule environ 2,07 Go. Le profil de mémoire du processus inclut aussi l’interpréteur et ses autres allocations.
 
-L’archive pèse 8.3 Go et le fichier décompressé 32 Go.
-C’est assez volumineux, mais Python s’en sort très bien concernant la vitesse de lecture.
-J’arrive à créer le décompte ci-dessous en moins de 600 ms sur un MacBook Pro de 2021 avec une puce M1 Pro (qui peut faire mieux en Python ?).
+Le [corpus italien complet de CC-100](https://data.statmt.org/cc-100/it.txt.xz) fait environ 8,29 Go compressés et 32,39 Go décompressés (1 Go = 10⁹ octets).
+Le décompte que j’avais chronométré à moins de 600 ms sur un MacBook Pro M1 Pro de 2021 porte sur les **153’477’058 octets de texte** ci-dessous.
+Il ne mesure ni la lecture du corpus entier ni celle du fragment entier d’environ 500 Mo cité dans la question.
 
-Et la réponse à la question, c’est que le fichier contient beaucoup plus de caractères codés sur 1 octet que de caractères codés sur 2, 3 ou 4 octets.
-C’est contre-intuitif, mais maintenant, vous savez pourquoi c’est comme ça.
+| Octets par point de code en UTF-8 | Nombre de points de code | Octets de texte UTF-8 |
+|----------------------------------:|-------------------------:|----------------------:|
+| 1                                 |              149’832’252 |           149’832’252 |
+| 2                                 |                  941’043 |             1’882’086 |
+| 3                                 |                  583’296 |             1’749’888 |
+| 4                                 |                    3’208 |                12’832 |
+| **Total**                         |          **151’359’799** |       **153’477’058** |
 
-```
-    1 byte·s ×    149_832_252 occurrence·s =     149_832_252 byte·s on disk
-    2 byte·s ×        941_043 occurrence·s =       1_882_086 byte·s on disk
-    3 byte·s ×        583_296 occurrence·s =       1_749_888 byte·s on disk
-    4 byte·s ×          3_208 occurrence·s =          12_832 byte·s on disk
-                               TOTAL UTF-8 =     153_477_058 byte·s on disk
-
-                     Total character count =     151_359_799 character·s
-Size in Python string format = 151_359_799 × 4 = 605_439_272 byte·s in RAM
-
-                   Ratio Python String / UTF-8 =         3.9
-```
+La plupart des points de code de cet extrait tiennent sur un octet en UTF-8, mais 3’208 en nécessitent quatre. Un seul de ces derniers suffit à imposer quatre octets par point de code si l’on décode ces données en une seule `str`.
+Les données internes occupent alors **151’359’799 × 4 = 605’439’196 octets**, soit **3,94 fois** la longueur du texte UTF-8.
+Sans cache supplémentaire, `sys.getsizeof()` donnerait 605’439’272 octets en CPython 3.11 et 605’439’256 octets en CPython 3.12 sur les configurations décrites plus haut.

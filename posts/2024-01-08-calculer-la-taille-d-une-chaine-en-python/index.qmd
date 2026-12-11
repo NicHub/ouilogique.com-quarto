@@ -55,33 +55,28 @@ Ce tableau décrit le stockage interne de CPython. Pour calculer la longueur d�
 
 Il faut aussi compter l’en-tête de l’objet et le terminateur nul, qui occupe autant d’octets qu’un point de code. La taille de l’en-tête dépend notamment de la version de CPython, de l’architecture et du fait que la chaine contient uniquement des points de code ASCII ou non. Une représentation UTF-8 mise en cache peut aussi augmenter la taille mesurée.
 
-### Nombre de caractères dans la chaine == 0
+### Chaine vide
 
-Lorsqu’une chaîne est vide, le nombre d’octets par caractère n’est pas défini (il est probablement supposé étant égal à 1 octet).
-Ces valeurs resteront les mêmes pour les chaines contenant uniquement des points de codes inférieurs à 128.
+CPython utilise la représentation ASCII compacte pour la chaine vide.
+Elle ne contient aucun point de code, mais son terminateur nul occupe 1 octet.
+Sur une version 64 bits de CPython, `sys.getsizeof("")` renvoie 49 octets en version 3.11 et 41 octets en version 3.12.
 
-| Nb d’octets<br>des métadonnées<br>Python == 3.11 | Nb d’octets<br>des métadonnées<br>Python == 3.12 |
-| :----------------------------------------------: | :----------------------------------------------: |
-|                        49                        |                        41                        |
+### Cas particulier en CPython 3.12
 
-### Nombre de caractères dans la chaine == 1<br>et nb octet par caractère == 2<br>et Python == 3.12
+En CPython 3.12, les chaines d’un seul point de code non ASCII du répertoire Latin-1 (`U+0080` à `U+00FF`) disposent déjà d’une représentation UTF-8. Par exemple, sur 64 bits, `sys.getsizeof("µ")` renvoie 61 octets : 58 octets pour la représentation de base, auxquels s’ajoutent les 2 octets de la représentation UTF-8 et son terminateur nul. `sys.getsizeof("µµ")` renvoie 59 octets si la représentation UTF-8 de cette chaine n’a pas été mise en cache.
 
-Curieusement, en Python 3.12, si la chaine ne contient qu’un caractère codé sur deux octets, la taille de la chaine ne suit pas la relation énoncée après les tableaux.
+Dans cet exemple, la largeur de stockage interne est de 1 octet par point de code. Avec une largeur interne de 2 octets, par exemple pour `"Ā"` et `"ĀĀ"`, les tailles sans cache UTF-8 sont respectivement de 60 et 62 octets.
 
-En plus, une telle chaine prend au total 61 octets alors qu’une chaine avec un caractère de plus (toujours codé sur 2 octets) ne prendra que 59 octets, soit deux octets de moins.
+### Taille de l’en-tête et du terminateur nul
 
-| Points<br>de code | Nb d’octets par<br>caractère | Nb d’octets<br>des métadonnées<br>Python == 3.12 |
-| :---------------: | :--------------------------: | :----------------------------------------------: |
-|   256 .. 65535    |              2               |                        59                        |
+Le tableau donne la taille combinée de l’en-tête et du terminateur nul pour les chaines compactes de CPython sur 64 bits. Il ne compte pas l’éventuelle copie UTF-8.
 
-### Tous les autres cas
-
-| Points<br>de code  | Nb d’octets par<br>caractère | Nb d’octets<br>des métadonnées<br>Python == 3.11 | Nb d’octets<br>des métadonnées<br>Python == 3.12 |
-| :----------------: | :--------------------------: | :----------------------------------------------: | :----------------------------------------------: |
-|      0 .. 127      |              1               |                        49                        |                        41                        |
-|     128 .. 255     |              1               |                        73                        |                        57                        |
-|    256 .. 65535    |              2               |                        74                        |                        58                        |
-| 65536 .. 1’114’111 |              4               |                        76                        |                        60                        |
+| Point de code le plus élevé | Octets par point de code | CPython 3.11 (octets) | CPython 3.12 (octets) |
+| :-------------------------: | :----------------------: | :-------------------: | :-------------------: |
+|     0 .. 127 ou vide        |            1             |          49           |          41           |
+|         128 .. 255          |            1             |          73           |          57           |
+|       256 .. 65’535         |            2             |          74           |          58           |
+|     65’536 .. 1’114’111     |            4             |          76           |          60           |
 
 Pour une `str` compacte sans représentation UTF-8 stockée séparément, la taille renvoyée par `sys.getsizeof()` se calcule ainsi :
 

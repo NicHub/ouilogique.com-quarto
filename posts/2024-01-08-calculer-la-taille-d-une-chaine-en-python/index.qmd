@@ -10,6 +10,15 @@ layout: page
 lightbox: auto
 pagetitle: "{{< meta title >}}"
 title: Calculer la taille d’une chaine en Python
+abstract-title: Résumé
+abstract: >-
+  Cet article compare deux façons de représenter du texte Unicode. Dans une
+  chaine compacte de CPython, le stockage est à **largeur fixe** : le plus grand
+  point de code détermine si chacun occupe 1, 2 ou 4 octets. UTF-8 et UTF-16
+  sont des encodages à **largeur variable** : le nombre d’octets dépend de chaque valeur
+  scalaire. UTF-32 utilise toujours 4 octets par valeur scalaire. Cette
+  distinction explique pourquoi la taille d’une chaine en mémoire peut différer
+  de la longueur du même texte encodé dans un fichier.
 ---
 
 ## Points de code et grappes de graphèmes

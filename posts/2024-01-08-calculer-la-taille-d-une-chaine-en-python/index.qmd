@@ -199,7 +199,7 @@ Voici quelques conséquences de ces différences.
     En revanche, la présence d’un point de code encodé sur quatre octets en UTF-8 impose une largeur interne de quatre octets.
     Cette largeur ne donne pas à elle seule l’empreinte réelle de l’objet en mémoire vive.
 
-![Nombre d’octets nécessaires pour stocker les points de code : comparaison entre CPython et UTF-8](cpython-utf8.svg)
+![Nombre d’octets nécessaires pour stocker les points de code : comparaison entre CPython et UTF-8](unicode-repr.svg)
 
 ## Pourquoi UTF-8 exclut-il la plage `U+D800` à `U+DFFF` ?
 

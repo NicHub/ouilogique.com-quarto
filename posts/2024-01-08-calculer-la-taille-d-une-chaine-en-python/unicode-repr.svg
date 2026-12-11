@@ -1,10 +1,20 @@
-<svg xmlns="http://www.w3.org/2000/svg" width="920" height="260" viewBox="0 0 920 260" role="img" aria-labelledby="title description">
+<svg xmlns="http://www.w3.org/2000/svg" width="950" height="286" viewBox="0 0 950 286" role="img" aria-labelledby="title description">
   <title id="title">Octets par point de code : CPython et UTF-8</title>
   <desc id="description">CPython utilise 1, 2 ou 4 octets par point de code selon le point de code maximal de la chaine. UTF-8 utilise 1 à 4 octets selon chaque point de code et exclut les substituts UTF-16.</desc>
-  <rect width="920" height="260" rx="18" fill="#101827"/>
+  <rect width="950" height="286" rx="18" fill="#101827"/>
   <g font-family="system-ui, sans-serif" font-size="15" font-weight="500">
     <text x="24" y="36" fill="#f1f5f9">Octets par point de code</text>
     <text x="24" y="60" fill="#b9c8da">Seuils Unicode, plages schématiques, non proportionnelles</text>
+    <g fill="#d1deed" text-anchor="middle">
+      <text x="140" y="92">0</text>
+      <text x="284" y="92">2⁷ − 1</text>
+      <text x="432" y="92">2⁸ − 1</text>
+      <text x="580" y="92">2¹¹ − 1</text>
+      <text x="728" y="92">2¹⁶ − 1</text>
+      <text x="872" y="92">2²⁰ + 2¹⁶ − 1</text>
+    </g>
+  </g>
+  <g transform="translate(0 26)" font-family="system-ui, sans-serif" font-size="15" font-weight="500">
     <g fill="#d1deed" text-anchor="middle">
       <text x="140" y="92">0</text>
       <text x="284" y="92">127</text>

@@ -1,6 +1,6 @@
 ---
 aliases:
-- /calculer-la-taille-d-une-chaine-en-python
+  - /calculer-la-taille-d-une-chaine-en-python
 author: Nico
 categories: []
 date: 2024-01-08 12:00:00+01:00
@@ -8,7 +8,7 @@ draft: false
 lang: fr
 layout: page
 lightbox: auto
-pagetitle: '{{< meta title >}}'
+pagetitle: "{{< meta title >}}"
 title: Calculer la taille d’une chaine en Python
 ---
 
@@ -43,20 +43,19 @@ Le [glossaire du Consortium Unicode] (en anglais) définit les termes utilisés 
 
 ## Calculer la taille d’une chaine en Python
 
-Pour calculer la taille totale utilisée par Python pour représenter une chaine, il faut en premier trouver le caractère de la chaine qui a le point de code le plus élevé puis utiliser la table ci-dessous pour déterminer le nombre d’octets que Python utilisera pour stocker les caractères de la chaine.
-À noter que dès que l’on trouve un caractère dont le point de code est supérieur à 65’535, on est sûr que Python encodera toute la chaine sur 4 octets et on a donc pas besoin de recenser la taille des autres caractères.
+Dans CPython, l’implémentation de référence de Python, une chaine `str` compacte utilise la même largeur de stockage pour tous ses points de code. Pour une chaine non vide, cette largeur dépend du point de code le plus élevé. Dès qu’on trouve un point de code supérieur à 65’535, on sait que chacun occupe 4 octets dans la représentation interne de cette chaine.
 
-|  Points<br>de code  | Nb d’octets par<br>caractère<br>(Python) | Encodage |
-| :-----------------: | :--------------------------------------: | :------: |
-|      0 .. 255       |                    1                     | Latin-1  |
-|    256 .. 65’535    |                    2                     |  USC-2   |
-| 65’536 .. 1’114’111 |                    4                     |  USC-4   |
+| Point de code le plus élevé | Octets par point de code |
+| :-------------------------: | :----------------------: |
+|          0 .. 255           |            1             |
+|        256 .. 65’535        |            2             |
+|     65’536 .. 1’114’111     |            4             |
 
-Ensuite, il faut déterminer la taille des métadonnées.
-Elle dépend principalement de l’encodage.
-À noter que la taille des métadonnées ne dépend pas du nombre de caractères sauf pour quelques exceptions détaillées dans les tableaux ci-dessous.
+Ce tableau décrit le stockage interne de CPython. Pour calculer la longueur d’une chaine une fois encodée en UTF-8, on applique d’autres règles.
 
-**Nombre de caractères dans la chaine == 0**
+Il faut aussi compter l’en-tête de l’objet et le terminateur nul, qui occupe autant d’octets qu’un point de code. La taille de l’en-tête dépend notamment de la version de CPython, de l’architecture et du fait que la chaine contient uniquement des points de code ASCII ou non. Une représentation UTF-8 mise en cache peut aussi augmenter la taille mesurée.
+
+### Nombre de caractères dans la chaine == 0
 
 Lorsqu’une chaîne est vide, le nombre d’octets par caractère n’est pas défini (il est probablement supposé étant égal à 1 octet).
 Ces valeurs resteront les mêmes pour les chaines contenant uniquement des points de codes inférieurs à 128.
@@ -65,7 +64,7 @@ Ces valeurs resteront les mêmes pour les chaines contenant uniquement des point
 | :----------------------------------------------: | :----------------------------------------------: |
 |                        49                        |                        41                        |
 
-**Nombre de caractères dans la chaine == 1<br>et nb octet par caractère == 2<br>et Python == 3.12**
+### Nombre de caractères dans la chaine == 1<br>et nb octet par caractère == 2<br>et Python == 3.12
 
 Curieusement, en Python 3.12, si la chaine ne contient qu’un caractère codé sur deux octets, la taille de la chaine ne suit pas la relation énoncée après les tableaux.
 
@@ -75,7 +74,7 @@ En plus, une telle chaine prend au total 61 octets alors qu’une chaine avec u
 | :---------------: | :--------------------------: | :----------------------------------------------: |
 |   256 .. 65535    |              2               |                        59                        |
 
-**Tous les autres cas**
+### Tous les autres cas
 
 | Points<br>de code  | Nb d’octets par<br>caractère | Nb d’octets<br>des métadonnées<br>Python == 3.11 | Nb d’octets<br>des métadonnées<br>Python == 3.12 |
 | :----------------: | :--------------------------: | :----------------------------------------------: | :----------------------------------------------: |
@@ -84,16 +83,20 @@ En plus, une telle chaine prend au total 61 octets alors qu’une chaine avec u
 |    256 .. 65535    |              2               |                        74                        |                        58                        |
 | 65536 .. 1’114’111 |              4               |                        76                        |                        60                        |
 
-Maintenant que nous connaissons la taille en octet de chaque caractère et la taille des métadonnées, nous pouvons calculer la taille en mémoire de la chaine avec la relation suivante :
+Pour une `str` compacte sans représentation UTF-8 stockée séparément, la taille renvoyée par `sys.getsizeof()` se calcule ainsi :
 
-    T = N × O + M
+```text
+T = N × O + M
+```
 
 où
 
--   T = Taille de la chaine en mémoire
--   N = Nb total de caractères
--   O = Nb d’octets nécessaires pour le caractère ayant le point de code le plus élevé
--   M = Nb d’octets utilisés par les métadonnées
+-   T = Taille de l’objet en octets, telle que la rapporte `sys.getsizeof()`
+-   N = Nombre de points de code, donné par `len()`
+-   O = Nombre d’octets par point de code dans la représentation interne
+-   M = Taille de l’en-tête et du terminateur nul, en octets
+
+Si CPython stocke séparément une représentation UTF-8 en cache, `sys.getsizeof()` compte aussi les octets de ce cache et son terminateur nul. La valeur renvoyée ne mesure pas l’empreinte réelle en mémoire vive, qui dépend aussi de la façon dont la mémoire est allouée.
 
 > N.B. En Python, la valeur du point de code le plus grand possible peut être obtenue avec la constante `sys.maxunicode`.
 > Pour les versions conventionnelles de Python, elle vaut `1’114’111 = 2²⁰ + 2¹⁶ - 1`.
@@ -116,7 +119,9 @@ En effet, les caractères sont enregistrés sur 1, 2, 3 ou 4 octets et les plag
 
 Contrairement à Python, en UTF-8 chaque caractère conserve sa taille en octet, donc la taille de la chaine en mémoire sera la suivante :
 
-    T = Σ Oi
+```text
+T = Σ Oi
+```
 
 où
 
@@ -158,7 +163,7 @@ Voici quelques conséquences de ces différences.
 En effet, si une chaine est enregistrée dans un fichier qui prend 1000 octets sur le disque, on ne peut pas savoir à l’avance s’il contient 1000 x 1 octets, 250 × 4 octets ou n’importe quelle autre combinaison avec des caractères codés sur 2 ou 3 octets.
 
 -   L’accès à une position aléatoire dans une chaine UTF-8 est peu performant, puisqu’on ne connait la position d’un caractère qu’en lisant les caractères qui le précède.
-    Si cet aspect est important, on préfèrera utiliser UTF-32 qui enregistre tous les caractères sur 4 octets.
+  Si cet aspect est important, on préfèrera utiliser UTF-32 qui enregistre tous les caractères sur 4 octets.
 
 -   On ne peut pas calculer la taille en mémoire vive en connaissant le nombre de caractères codés sur 1, 2, 3 ou 4 octets en UTF-8 parce que Python n’utilise pas les mêmes tailles pour les mêmes points de code comme on l’a vu dans les tableaux ci-dessus et sur la figure suivante.
 
@@ -168,7 +173,7 @@ Python  |_________1 B_________|__________2 B___________|____4 B____|
  UTF-8  |____1 B___|_________2 B__________|____3 B_____|____4 B____|
 ```
 
-## ...
+##
 
 ```python
 import numpy as np
@@ -200,7 +205,6 @@ it.txt_part_0001_unicode_map.txt
 ::: {.content-hidden when-format="html"}
 <!--
 
-
 import sys
 
 s1 = 1 * chr(181)
@@ -214,6 +218,7 @@ print(sys.getsizeof(s1), sys.getsizeof(s2))
 
 Note that every string in Python takes additional 49-80 bytes of memory, where it stores supplementary information, such as hash, length, length in bytes, encoding type and string flags. That's why an empty string takes 49 bytes of memory.
  -->
+
 :::
 
 ::: {.content-hidden when-format="html"}
@@ -222,10 +227,10 @@ http://hapax.qc.ca/pdf/Chapitre-3.pdf
 page 48 / note de bas de page no 10.
 Chaque valeur scalaire Unicode peut être représentée, selon le format de stockage, sous la forme d’une suite d’octets (UTF-8), d’un seizet normal ou de deux seizets d’indirection (UTF-16) ou d’une valeur de 32 bits (UTF-32).
 -->
-:::
 
+:::
 
 ## À voir aussi
 
 -   Struct alignement
-    <https://youtu.be/63zGtiv89bA?t=193>
+  <https://youtu.be/63zGtiv89bA?t=193>

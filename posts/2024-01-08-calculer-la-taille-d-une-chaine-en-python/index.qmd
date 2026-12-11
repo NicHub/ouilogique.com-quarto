@@ -4,7 +4,7 @@ aliases:
 author: Nico
 categories: []
 date: 2024-01-08 12:00:00+01:00
-draft: true
+draft: false
 lang: fr
 layout: page
 lightbox: auto
@@ -12,18 +12,34 @@ pagetitle: '{{< meta title >}}'
 title: Calculer la taille d’une chaine en Python
 ---
 
-## Les points de code
+## Points de code et grappes de graphèmes
 
-Pour comprendre, les chapitres suivants, il faut d’abord comprendre ce qu’est un point de code.
+-   Un _point de code_ est une valeur entière dans l’_espace Unicode_.
+-   L’espace Unicode est l’ensemble des 1’114’112 points de code allant de `U+0000` à `U+10FFFF` inclus.
+-   Tous les points de code ne sont pas attribués.
+-   Un point de code Unicode peut être attribué à différents types de caractères, par exemple :
+    -   une lettre ;
+    -   un signe diacritique combinant ;
+    -   une espace ;
+    -   un caractère de contrôle.
+-   En Unicode, une _grappe de graphèmes_ est une suite d’un ou plusieurs points de code qui correspond généralement à ce qu’on perçoit comme un seul caractère.
+    Un même caractère perçu peut avoir plusieurs représentations. Par exemple, `é` peut être représenté :
+    -   par un seul point de code : `U+00E9` (lettre `é` précomposée) ;
+    -   par une séquence de deux points de code : `U+0065` (lettre `e`) suivi de `U+0301` (accent aigu combinant).
 
-Un “point de code” est un chiffre qui est attribué à chaque caractère de façon univoque.
-Les points de code sont définis par la norme Unicode et on peut les consulter dans la [table officielle des caractères Unicode]
+    Ces deux représentations sont _canoniquement équivalentes_ au sens d’Unicode et forment chacune une seule grappe de graphèmes.
+    En Python, `len()` compte les points de code : il renvoie donc `1` dans le premier cas et `2` dans le second.
+
+On peut consulter les points de code attribués aux caractères dans la [table officielle des caractères Unicode]
 ou sur le site “[table de caractères Unicode]” (anciennement _unicode-table.com_).
+
+Le [glossaire du Consortium Unicode] (en anglais) définit les termes utilisés dans cette section.
 
 [table officielle des caractères Unicode]: https://www.unicode.org/charts/
 [table de caractères Unicode]: https://symbl.cc/fr/unicode/table/
+[glossaire du Consortium Unicode]: https://www.unicode.org/glossary/
 
-> N.B. L’ancêtre d’Unicode est l’ASCII.
+> N.B. Les 128 premiers points de code d’Unicode (`U+0000` à `U+007F`) correspondent aux 128 valeurs d’ASCII.
 
 ## Calculer la taille d’une chaine en Python
 

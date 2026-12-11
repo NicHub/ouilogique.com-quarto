@@ -86,7 +86,7 @@ def remove_optional_html5_attributes(soup: BeautifulSoup) -> int:
 
 
 def remove_home_listing_descriptions(soup: BeautifulSoup, file_path: Path) -> int:
-    if file_path.as_posix() != "_site/index.html":
+    if file_path != Path("_site_nokdrive/index.html"):
         return 0
 
     removed = 0
@@ -153,8 +153,8 @@ def main() -> int:
     parser.add_argument(
         "paths",
         nargs="*",
-        default=["_site"],
-        help="Files or directories to process (default: _site).",
+        default=["_site_nokdrive"],
+        help="Files or directories to process (default: _site_nokdrive).",
     )
     args = parser.parse_args()
 

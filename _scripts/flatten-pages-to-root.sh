@@ -4,8 +4,8 @@ set -euo pipefail
 # Logging helper
 log() { echo "[flatten-pages] $*" >&2; }
 
-src="_site/pages"
-dst="_site"
+dst="_site_nokdrive"
+src="$dst/pages"
 
 # Nothing to do if pages output doesn't exist yet
 if [ ! -d "$src" ]; then

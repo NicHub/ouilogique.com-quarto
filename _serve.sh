@@ -23,7 +23,7 @@ IFS=$'\n\t'
 # Scratchpad:
 #
 # quarto preview --host_port 4444
-# rm -rf _site && quarto preview --host_port 4444
+# rm -rf _site_nokdrive && quarto preview --host_port 4444
 # quarto render index.qmd
 ##
 

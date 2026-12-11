@@ -24,7 +24,7 @@ def log(msg: str, level: str = "INFO") -> None:
 
 
 def get_post_names() -> list[str]:
-    sitemap_path = Path("_site/sitemap.xml")
+    sitemap_path = Path("_site_nokdrive/sitemap.xml")
     if not sitemap_path.exists():
         log(f"Sitemap not found at {sitemap_path}", "ERROR")
         return []
@@ -125,7 +125,7 @@ def replace_href_placeholders(text: str, prev_link: str, next_link: str) -> str:
 
 
 def inject_prev_next_into_posts(prev_next_links: dict[str, dict[str, str]]) -> int:
-    """Inject prev/next links directly in rendered _site post files.
+    """Inject prev/next links directly in rendered post files.
 
     Returns:
         Number of files updated.
@@ -137,7 +137,7 @@ def inject_prev_next_into_posts(prev_next_links: dict[str, dict[str, str]]) -> i
     no_nav_block_count = 0
 
     for post_path, links in prev_next_links.items():
-        html_path = Path("_site/posts") / post_path
+        html_path = Path("_site_nokdrive/posts") / post_path
         if not html_path.exists():
             log(f"File not found: {post_path}", "WARNING")
             missing_count += 1
@@ -169,7 +169,7 @@ def inject_prev_next_into_posts(prev_next_links: dict[str, dict[str, str]]) -> i
 
 
 def inject_prev_next_into_home_page(post_names: list[str]) -> bool:
-    """Inject prev/next links in _site/index.html only.
+    """Inject prev/next links in the rendered home page only.
 
     Home page behavior:
       - prev -> most recent post
@@ -182,9 +182,9 @@ def inject_prev_next_into_home_page(post_names: list[str]) -> bool:
         log("No posts available for home page navigation", "WARNING")
         return False
 
-    home_path = Path("_site/index.html")
+    home_path = Path("_site_nokdrive/index.html")
     if not home_path.exists():
-        log("Home page not found at _site/index.html", "WARNING")
+        log(f"Home page not found at {home_path}", "WARNING")
         return False
 
     oldest_target = f"posts/{post_names[0]}"

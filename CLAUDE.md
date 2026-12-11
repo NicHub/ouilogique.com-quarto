@@ -29,11 +29,11 @@ quarto preview
 
 After `quarto render` completes, two post-render scripts run automatically (configured in `_quarto.yml` under `project.post-render`):
 
-1. **`_scripts/flatten-pages-to-root.sh`**: Moves subdirectories from `_site/pages/` to `_site/` root (e.g., `_site/pages/radios/` → `_site/radios/`). The `pages/index.html` remains at `_site/pages/`.
+1. **`_scripts/flatten-pages-to-root.sh`**: Moves subdirectories from `_site_nokdrive/pages/` to `_site_nokdrive/` (e.g., `_site_nokdrive/pages/radios/` → `_site_nokdrive/radios/`). The `pages/index.html` remains at `_site_nokdrive/pages/`.
 
 2. **`_scripts/create_prev_next_buttons.py`**: Generates prev/next navigation links for all blog posts by:
 
-   - Parsing `_site/sitemap.xml` to get chronologically sorted post URLs
+   - Parsing `_site_nokdrive/sitemap.xml` to get chronologically sorted post URLs
    - Replacing `href="#"` placeholders in `_includes/prev-next-include.html` with relative links
    - For the home page, "Précédent" links to the newest post and "Suivant" to the oldest
    - For individual posts, links navigate chronologically through the post sequence
@@ -69,7 +69,7 @@ The site deploys automatically via `.github/workflows/publish.yml`:
 - Triggers on push to `gh-pages` branch
 - Sets up Quarto, Python 3.12, and dependencies
 - Runs `quarto render`
-- Deploys `_site/` to GitHub Pages
+- Deploys `_site_nokdrive/` to GitHub Pages
 
 ## Development Notes
 

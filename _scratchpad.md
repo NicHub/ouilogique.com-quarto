@@ -9,7 +9,7 @@
 
 ```bash
 quarto preview --port 4444
-rm -rf _site && quarto preview --port 4444
+rm -rf _site_nokdrive && quarto preview --port 4444
 quarto render index.qmd
 ```
 

@@ -174,11 +174,21 @@ En effet, si une chaine est enregistrée dans un fichier qui prend 1000 octets 
 
 -   On ne peut pas calculer la taille en mémoire vive en connaissant le nombre de caractères codés sur 1, 2, 3 ou 4 octets en UTF-8 parce que Python n’utilise pas les mêmes tailles pour les mêmes points de code comme on l’a vu dans les tableaux ci-dessus et sur la figure suivante.
 
-```log
-        0         127        255         2047        65535      1’114’111
-Python  |_________1 B_________|__________2 B___________|____4 B____|
- UTF-8  |____1 B___|_________2 B__________|____3 B_____|____4 B____|
-```
+![Nombre d’octets nécessaires pour stocker les points de code : comparaison entre CPython et UTF-8](cpython-utf8.svg)
+
+## Pourquoi UTF-8 exclut-il la plage `U+D800` à `U+DFFF` ?
+
+Unicode réserve cette plage aux _substituts_ d’UTF-16.
+Pour représenter un point de code supérieur à `U+FFFF`, UTF-16 utilise deux unités de 16 bits : la première est choisie dans la plage `D800` à `DBFF`, la seconde dans la plage `DC00` à `DFFF`.
+C’est la paire qui représente le point de code.
+
+Par exemple, le caractère `😀` correspond au point de code `U+1F600`.
+En UTF-16, il est représenté par les deux unités `D83D` et `DE00`.
+En UTF-8, le même point de code est encodé directement par les quatre octets `F0 9F 98 80`.
+
+Les points de code réservés aux substituts ne sont pas des valeurs scalaires Unicode.
+UTF-8 ne peut donc pas les encoder, même lorsqu’ils apparaissent l’un à la suite de l’autre.
+C’est cette plage réservée que la bande rouge signale dans le schéma.
 
 ## Compter les points de code selon leur longueur en UTF-8
 

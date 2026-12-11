@@ -1,0 +1,46 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="920" height="260" viewBox="0 0 920 260" role="img" aria-labelledby="title description">
+  <title id="title">Octets par point de code : CPython et UTF-8</title>
+  <desc id="description">CPython utilise 1, 2 ou 4 octets par point de code selon le point de code maximal de la chaine. UTF-8 utilise 1 à 4 octets selon chaque point de code et exclut les substituts UTF-16.</desc>
+  <rect width="920" height="260" rx="18" fill="#101827"/>
+  <g font-family="system-ui, sans-serif" font-size="15" font-weight="500">
+    <text x="24" y="36" fill="#f1f5f9">Octets par point de code</text>
+    <text x="24" y="60" fill="#b9c8da">Seuils Unicode, plages schématiques, non proportionnelles</text>
+    <g fill="#d1deed" text-anchor="middle">
+      <text x="140" y="92">0</text>
+      <text x="284" y="92">127</text>
+      <text x="432" y="92">255</text>
+      <text x="580" y="92">2’047</text>
+      <text x="728" y="92">65’535</text>
+      <text x="872" y="92">1’114’111</text>
+    </g>
+    <path d="M140 97v7 M284 97v7 M432 97v7 M580 97v7 M728 97v7 M872 97v7" stroke="#b9c8da"/>
+    <g fill="#f1f5f9">
+      <text x="24" y="92">Points de code</text>
+      <text x="24" y="137">CPython</text>
+      <text x="24" y="196">UTF-8</text>
+    </g>
+    <g>
+      <rect x="140" y="106" width="288" height="46" rx="8" fill="#a5d8ff"/>
+      <rect x="436" y="106" width="288" height="46" rx="8" fill="#9ae6bf"/>
+      <rect x="732" y="106" width="140" height="46" rx="8" fill="#d8b4fe"/>
+      <rect x="140" y="165" width="140" height="46" rx="8" fill="#a5d8ff"/>
+      <rect x="288" y="165" width="288" height="46" rx="8" fill="#9ae6bf"/>
+      <rect x="584" y="165" width="140" height="46" rx="8" fill="#ffd392"/>
+      <rect x="704" y="165" width="6" height="46" fill="#c52232">
+        <title>Plage exclue en UTF-8 : 55’296 à 57’343</title>
+      </rect>
+      <rect x="732" y="165" width="140" height="46" rx="8" fill="#d8b4fe"/>
+    </g>
+    <g fill="#101827" text-anchor="middle">
+      <text x="284" y="136">1 octet</text>
+      <text x="580" y="136">2 octets</text>
+      <text x="802" y="136">4 octets</text>
+      <text x="210" y="195">1 octet</text>
+      <text x="432" y="195">2 octets</text>
+      <text x="654" y="195">3 octets*</text>
+      <text x="802" y="195">4 octets</text>
+    </g>
+    <rect x="24" y="229" width="12" height="12" rx="2" fill="#c52232"/>
+    <text x="44" y="240" fill="#b9c8da">* UTF-8 exclut les points de code U+D800 à U+DFFF (55’296 à 57’343 en décimal).</text>
+  </g>
+</svg>

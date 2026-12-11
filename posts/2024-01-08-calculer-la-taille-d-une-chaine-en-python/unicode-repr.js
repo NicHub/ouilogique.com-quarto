@@ -17,6 +17,17 @@
     [0x10000, "65’535", "2¹⁶ − 1"],
     [limit, "1’114’111", "2²⁰ + 2¹⁶ − 1"],
   ];
+  const excluded = [0xd800, 0xe000, 0];
+  const rows = [
+    ["Nombre d’octets", [[0, 0x100, 1], [0x100, 0x10000, 2], [0x10000, limit, 3]]],
+    ["CPython · 1 octet", [[0, 0x100, 1]]],
+    ["CPython · 2 octets", [[0, 0x10000, 2]]],
+    ["CPython · 4 octets", [[0, limit, 4]]],
+    ["UTF-8", [[0, 0x80, 1], [0x80, 0x800, 2], [0x800, 0xd800, 3],
+      excluded, [0xe000, 0x10000, 3], [0x10000, limit, 4]]],
+    ["UTF-16", [[0, 0xd800, 2], excluded, [0xe000, 0x10000, 2], [0x10000, limit, 4]]],
+    ["UTF-32", [[0, 0xd800, 4], excluded, [0xe000, limit, 4]]],
+  ];
 
   function scaledDiagram(mode) {
     // log₂(1 + n) permet de représenter aussi la borne zéro.
@@ -29,34 +40,48 @@
         <text x="${label}" y="111">${decimal}</text>
         <path d="M${label} 117v7 L${x(boundary)} 152v7" fill="none" stroke="#b9c8da"/>`;
     }).join("");
-    const bands = (ranges, y) => ranges.map(([start, end, bytes]) =>
-      `<rect x="${x(start)}" y="${y}" width="${x(end) - x(start)}" height="34"
-        fill="${colors[bytes]}"><title>${bytes ? `${bytes} octet(s)` : "Substituts exclus"} :
-        ${start} à ${end - 1}</title></rect>`
+    const rowHeight = 47;
+    const firstRow = 170;
+    const frames = [[0, 1], [1, 3], [4, 1], [5, 1], [6, 1]].map(([start, count]) =>
+      `<rect x="-18" y="${firstRow + start * rowHeight - 3}" width="900"
+        height="${(count - 1) * rowHeight + 40}" rx="10"/>`
     ).join("");
+    const renderedRows = rows.map(([name, ranges], index) => {
+      const y = firstRow + index * rowHeight;
+      const barHeight = name.startsWith("CPython") ? 22 : 34;
+      const barY = y + (34 - barHeight) / 2;
+      const label = index === 0
+        ? `<text x="-8" y="${y + 14}">${name}<tspan x="-8" dy="16">des points de code</tspan></text>`
+        : `<text x="-8" y="${y + 22}">${name}</text>`;
+      const bands = ranges.map(([start, end, bytes]) =>
+        `<rect x="${x(start)}" y="${barY}" width="${x(end) - x(start)}" height="${barHeight}"
+          fill="${colors[bytes]}"><title>${bytes ? `${bytes} octet(s)` : "Substituts exclus"} :
+          ${start} à ${end - 1}</title></rect>`
+      ).join("");
+      return label + bands;
+    }).join("");
+    const legendY = firstRow + rows.length * rowHeight + 9;
+    const height = legendY + 30;
     const legend = colors.slice(1).map((color, index) => {
       const left = 140 + 120 * index;
       const bytes = index + 1;
-      return `<rect x="${left}" y="266" width="12" height="12" rx="2" fill="${color}"/>
-        <text x="${left + 18}" y="277">${bytes} ${bytes === 1 ? "octet" : "octets"}</text>`;
+      return `<rect x="${left}" y="${legendY}" width="12" height="12" rx="2" fill="${color}"/>
+        <text x="${left + 18}" y="${legendY + 11}">${bytes} ${bytes === 1 ? "octet" : "octets"}</text>`;
     }).join("");
     const wrapper = document.createElement("div");
-    wrapper.innerHTML = `<svg xmlns="http://www.w3.org/2000/svg" width="950" height="296"
-      viewBox="0 0 950 296" role="img" aria-label="Octets par point de code : échelle ${modes[mode].toLowerCase()}">
-      <rect width="950" height="296" rx="18" fill="#101827"/>
+    wrapper.innerHTML = `<svg xmlns="http://www.w3.org/2000/svg" width="982" height="${height}"
+      viewBox="-32 0 982 ${height}" role="img" aria-label="Octets par point de code : échelle ${modes[mode].toLowerCase()}">
+      <rect x="-32" width="982" height="${height}" rx="18" fill="#101827"/>
       <g font-family="system-ui, sans-serif" font-size="15" font-weight="500" fill="#f1f5f9">
         <text x="24" y="36">Octets par point de code</text>
         <text x="24" y="60" fill="#b9c8da">Échelle ${modes[mode].toLowerCase()}${mode === "log" ? " : log₂(1 + n)" : ""}</text>
-        <text x="24" y="111">Points de code</text>
+        <text x="-8" y="111">Points de code</text>
         <g fill="#d1deed" text-anchor="middle">${ticks}</g>
-        <text x="24" y="185">CPython</text>
-        ${bands([[0, 0x100, 1], [0x100, 0x10000, 2], [0x10000, limit, 4]], 163)}
-        <text x="24" y="232">UTF-8</text>
-        ${bands([[0, 0x80, 1], [0x80, 0x800, 2], [0x800, 0xd800, 3],
-          [0xd800, 0xe000, 0], [0xe000, 0x10000, 3], [0x10000, limit, 4]], 210)}
+        <g fill="none" stroke="#52637a" aria-hidden="true">${frames}</g>
+        ${renderedRows}
         ${legend}
-        <rect x="620" y="266" width="12" height="12" rx="2" fill="${colors[0]}"/>
-        <text x="638" y="277">Substituts UTF-16 exclus</text>
+        <rect x="620" y="${legendY}" width="12" height="12" rx="2" fill="${colors[0]}"/>
+        <text x="638" y="${legendY + 11}">Substituts exclus (U+D800 à U+DFFF)</text>
       </g>
     </svg>`;
     const svg = wrapper.firstElementChild;

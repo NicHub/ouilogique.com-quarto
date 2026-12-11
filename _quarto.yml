@@ -26,6 +26,7 @@ website:
     site-url: https://ouilogique.com/
     favicon: images/favicon.ico
     search: false
+    draft-mode: unlinked
     navbar:
         title: false
         right:

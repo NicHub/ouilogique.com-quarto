@@ -16,6 +16,7 @@ title: Calculer la taille d’une chaine en Python
 
 -   Un _point de code_ est une valeur entière dans l’_espace Unicode_.
 -   L’espace Unicode est l’ensemble des 1’114’112 points de code allant de `U+0000` à `U+10FFFF` inclus.
+    Les nombres qui suivent `U+` sont écrits en hexadécimal.
 -   Tous les points de code ne sont pas attribués.
 -   Un point de code Unicode peut être attribué à différents types de caractères, par exemple :
     -   une lettre ;
@@ -23,14 +24,14 @@ title: Calculer la taille d’une chaine en Python
     -   une espace ;
     -   un caractère de contrôle.
 -   En Unicode, une _grappe de graphèmes_ est un segment d’un ou plusieurs points de code délimité par les [règles de segmentation d’Unicode].
--   Elle correspond généralement à ce qu’on perçoit comme un seul caractère.
-    Mais un même caractère perçu peut avoir plusieurs représentations.
+    Elle correspond généralement à ce qu’on perçoit comme un seul caractère.
+    Un même caractère perçu peut avoir plusieurs représentations.
     Par exemple, `é` peut être représenté :
     -   par un seul point de code : `U+00E9` (lettre `é` précomposée) ;
     -   par une séquence de deux points de code : `U+0065` (lettre `e`) suivi de `U+0301` (accent aigu combinant).
 
     Ces deux représentations sont _canoniquement équivalentes_ au sens d’Unicode et forment chacune une seule grappe de graphèmes.
-    En Python, `len()` compte les points de code : il renvoie donc `1` dans le premier cas et `2` dans le second.
+    Sur une `str` Python, `len()` compte les points de code : `len("\u00e9")` renvoie `1`, tandis que `len("e\u0301")` renvoie `2`.
 
 On peut consulter les points de code attribués aux caractères dans la [table officielle des caractères Unicode]
 ou sur le site “[table de caractères Unicode]” (anciennement _unicode-table.com_).
@@ -46,7 +47,13 @@ Le [glossaire du Consortium Unicode] (en anglais) définit les termes utilisés 
 
 ## Calculer la taille d’une chaine en Python
 
-Dans CPython, l’implémentation de référence de Python, une chaine `str` compacte utilise la même largeur de stockage pour tous ses points de code.
+Pour une chaine `s`, `len(s)` donne le nombre de points de code.
+Après `import sys`, [`sys.getsizeof(s)`](https://docs.python.org/fr/3.12/library/sys.html#sys.getsizeof) donne la taille en octets que l’interpréteur attribue à l’objet.
+La longueur du texte encodé en UTF-8 est une troisième mesure.
+Les tailles d’objets indiquées ici ont été vérifiées avec des versions standard de CPython 3.11 et 3.12 sur macOS 64 bits.
+Elles ne sont pas garanties par le langage Python.
+
+Dans la [représentation compacte de CPython](https://peps.python.org/pep-0393/), tous les points de code d’une `str` utilisent la même largeur de stockage.
 Pour une chaine non vide, cette largeur dépend du point de code le plus élevé.
 Dès qu’on trouve un point de code supérieur à 65’535, on sait que chacun occupe 4 octets dans la représentation interne de cette chaine.
 
@@ -59,7 +66,8 @@ Dès qu’on trouve un point de code supérieur à 65’535, on sait que chacun 
 Ce tableau décrit le stockage interne de CPython.
 Pour calculer la longueur d’une chaine une fois encodée en UTF-8, on applique d’autres règles.
 
-Il faut aussi compter l’en-tête de l’objet et le terminateur nul, qui occupe autant d’octets qu’un point de code.
+Pour obtenir la taille de l’objet, il faut aussi compter l’en-tête et le terminateur nul ajouté après le texte.
+Ce terminateur occupe autant d’octets qu’un point de code, mais ne compte pas dans `len(s)`.
 La taille de l’en-tête dépend notamment de la version de CPython, de l’architecture et du fait que la chaine contient uniquement des points de code ASCII ou non.
 Une représentation UTF-8 mise en cache peut aussi augmenter la taille mesurée.
 
@@ -67,21 +75,25 @@ Une représentation UTF-8 mise en cache peut aussi augmenter la taille mesurée.
 
 CPython utilise la représentation ASCII compacte pour la chaine vide.
 Elle ne contient aucun point de code, mais son terminateur nul occupe 1 octet.
-Sur une version 64 bits de CPython, `sys.getsizeof("")` renvoie 49 octets en version 3.11 et 41 octets en version 3.12.
+Sans cache séparé, `sys.getsizeof("")` renvoie donc 49 octets en CPython 3.11 (48 + 1) et 41 octets en CPython 3.12 (40 + 1) dans les configurations ci-dessus.
 
 ### Cas particulier en CPython 3.12
 
-En CPython 3.12, les chaines d’un seul point de code non ASCII du répertoire Latin-1 (`U+0080` à `U+00FF`) disposent déjà d’une représentation UTF-8.
-Par exemple, sur 64 bits, `sys.getsizeof("µ")` renvoie 61 octets : 58 octets pour la représentation de base, auxquels s’ajoutent les 2 octets de la représentation UTF-8 et son terminateur nul.
-`sys.getsizeof("µµ")` renvoie 59 octets si la représentation UTF-8 de cette chaine n’a pas été mise en cache.
+Pour chaque point de code de `U+0080` à `U+00FF`, CPython 3.12 dispose d’une chaine précréée que renvoie notamment `chr()`.
+Cet objet partagé possède déjà une représentation UTF-8.
+Ainsi, `sys.getsizeof(chr(0xB5))` renvoie 61 octets pour `µ` : 58 octets pour la représentation de base, 2 octets pour la copie UTF-8 et 1 octet pour son terminateur.
+En revanche, `sys.getsizeof("µµ")` renvoie 59 octets si aucune copie UTF-8 n’est en cache : la chaine est deux fois plus longue mais sa taille mesurée est inférieure de 2 octets.
+
+Deux chaines de même contenu peuvent aussi donner des mesures différentes.
+Sur CPython 3.12.10, `chr(0xB5).lower()` produit le même texte `µ` dans un objet distinct, sans copie UTF-8 : `sys.getsizeof()` renvoie alors 58 octets.
 
 Dans cet exemple, la largeur de stockage interne est de 1 octet par point de code.
 Avec une largeur interne de 2 octets, par exemple pour `"Ā"` et `"ĀĀ"`, les tailles sans cache UTF-8 sont respectivement de 60 et 62 octets.
 
 ### Taille de l’en-tête et du terminateur nul
 
-Le tableau donne la taille combinée de l’en-tête et du terminateur nul pour les chaines compactes de CPython sur 64 bits.
-Il ne compte pas l’éventuelle copie UTF-8.
+Le tableau donne la taille combinée de l’en-tête et du terminateur nul pour les `str` compactes dans les configurations indiquées.
+Il exclut les éventuelles copies conservées en cache.
 
 | Point de code le plus élevé | Octets par point de code | CPython 3.11 (octets) | CPython 3.12 (octets) |
 | :-------------------------: | :----------------------: | :-------------------: | :-------------------: |
@@ -90,7 +102,7 @@ Il ne compte pas l’éventuelle copie UTF-8.
 |       256 .. 65’535         |            2             |          74           |          58           |
 |     65’536 .. 1’114’111     |            4             |          76           |          60           |
 
-Pour une `str` compacte sans représentation UTF-8 stockée séparément, la taille renvoyée par `sys.getsizeof()` se calcule ainsi :
+Pour une `str` compacte sans copie stockée séparément, la taille renvoyée par `sys.getsizeof()` se calcule ainsi :
 
 ```text
 T = N × O + M
@@ -103,20 +115,24 @@ où
 -   O = Nombre d’octets par point de code dans la représentation interne
 -   M = Taille de l’en-tête et du terminateur nul, en octets
 
-Si CPython stocke séparément une représentation UTF-8 en cache, `sys.getsizeof()` compte aussi les octets de ce cache et son terminateur nul.
-La valeur renvoyée ne mesure pas l’empreinte réelle en mémoire vive, qui dépend aussi de la façon dont la mémoire est allouée.
+Si CPython conserve une copie UTF-8 séparée, `sys.getsizeof()` ajoute sa longueur et un octet pour son terminateur nul.
+Pour une chaine ASCII compacte, la représentation interne sert déjà de représentation UTF-8 et n’est comptée qu’une fois.
+En CPython 3.11, l’ancienne API C peut aussi créer un tampon distinct en `wchar_t` : sa taille, terminateur compris, s’ajoute alors au total.
+Ce cache [a été supprimé en CPython 3.12](https://peps.python.org/pep-0623/).
+La taille rapportée peut différer de la quantité de RAM supplémentaire consommée : l’allocateur peut arrondir la taille des blocs et CPython peut réutiliser un objet déjà présent en mémoire.
 
 > N.B. Depuis CPython 3.3, `sys.maxunicode` vaut `0x10FFFF`, soit `1’114’111 = 2²⁰ + 2¹⁶ - 1` : c’est la valeur maximale d’un point de code Unicode.
 > Lors de mon essai avec [CircuitPython 8.2.9 sur Lolin S2 Mini], `sys.maxunicode` n’était pas disponible, mais `chr(1_114_111)` s’exécutait sans erreur.
-> CircuitPython est une implémentation dérivée de MicroPython.
-> La valeur `3.4.0` indiquée par `sys.version_info` correspond à la version du langage annoncée par cette implémentation ; la version de CircuitPython est `8.2.9`.
+> `U+10FFFF` est un non-caractère : c’est une valeur scalaire valide, réservée de façon permanente et jamais attribuée à un caractère abstrait.
+> CircuitPython est dérivé de MicroPython.
+> Sur cette carte, `sys.version_info` renvoie le tuple `(3, 4, 0)` pour la version du langage ; la version de CircuitPython est `8.2.9`.
 
 [CircuitPython 8.2.9 sur Lolin S2 Mini]: https://circuitpython.org/board/lolin_s2_mini/
 
 ## Calculer la taille d’une chaine codée en UTF-8
 
-En UTF-8, le nombre d’octets varie d’un point de code à l’autre, contrairement à la représentation interne d’une `str` compacte de CPython.
 UTF-8 encode les valeurs scalaires Unicode, c’est-à-dire tous les points de code sauf ceux de `U+D800` à `U+DFFF`, réservés aux paires de substituts d’UTF-16.
+Chaque valeur scalaire est encodée sur 1, 2, 3 ou 4 octets, indépendamment du reste de la chaine.
 
 | Plage de points de code                     | Octets par point de code en UTF-8 |
 | :------------------------------------------ | :-------------------------------: |
@@ -128,19 +144,22 @@ UTF-8 encode les valeurs scalaires Unicode, c’est-à-dire tous les points de c
 La longueur des données encodées en UTF-8 est la somme des longueurs individuelles :
 
 ```text
-T = Σ Oi
+L = Σ Oᵢ
 ```
 
 où
 
--   T = Longueur totale des données encodées, en octets
--   Oi = Nombre d’octets nécessaires pour encoder le iᵉ point de code
+-   L = Longueur totale des données encodées, en octets
+-   Oᵢ = Nombre d’octets nécessaires pour encoder le iᵉ point de code
 
-En Python, `len(s.encode("utf-8"))` donne cette longueur, sans compter l’en-tête de l’objet `bytes` créé par `encode()`.
-Si `s` contient un point de code réservé aux substituts, `s.encode("utf-8")` lève une exception `UnicodeEncodeError`.
+En Python, `len(s.encode("utf-8"))` donne cette longueur, sans ajouter de signature ni compter l’en-tête de l’objet `bytes`.
+Ainsi, les deux représentations de `é` occupent respectivement 2 octets (`U+00E9`) et 3 octets (`U+0065 U+0301`) en UTF-8.
+Une `str` peut aussi contenir un substitut, par exemple `"\ud800"`.
+Dans ce cas, `s.encode("utf-8")` lève une exception `UnicodeEncodeError`.
 
-> N.B. UTF-8 n’a pas besoin de BOM (_Byte Order Mark_) : l’ordre des octets est fixé par l’encodage.
-> La séquence `EF BB BF` peut être placée au début d’un fichier comme signature facultative pour signaler l’UTF-8, mais elle n’est pas nécessaire pour décoder le texte.
+> N.B. UTF-8 n’a pas besoin de BOM (_Byte Order Mark_) : ses unités de codage font un seul octet, donc aucun ordre des octets n’est à préciser.
+> La séquence `EF BB BF`, qui encode `U+FEFF`, peut servir de signature au début d’un fichier.
+> En Python, le décodeur `utf-8` conserve ce point de code ; `utf-8-sig` retire la signature initiale si elle est présente.
 > Sans cette signature, un texte composé uniquement de caractères ASCII produit exactement les mêmes octets en ASCII et en UTF-8.
 
 <!--
@@ -162,20 +181,21 @@ L’espace Unicode compte 1’114’112 points de code, dont certains ne sont p
 On l’a vu, la représentation interne des `str` compactes de CPython et l’encodage UTF-8 n’utilisent pas les mêmes largeurs de stockage.
 Voici quelques conséquences de ces différences.
 
--   La taille totale d’un fichier UTF-8 en octets peut être connue sans lire son contenu.
-    En revanche, si l’on ne dispose pas déjà de ces informations, il faut parcourir les données pour :
+-   Le système de fichiers peut indiquer la longueur d’un fichier UTF-8 en octets sans qu’on lise son contenu.
+    Par exemple, 1’000 octets peuvent représenter 1’000 points de code d’un octet, 250 points de code de quatre octets ou une autre combinaison.
+    Pour compter les points de code ou repérer chacun d’eux sans décompte ni index préalable, il faut parcourir les données.
 
-    -   connaitre le nombre de points de code ;
-    -   connaitre la position en octets de chaque point de code.
-
-En effet, 1’000 octets de texte UTF-8 peuvent représenter 1’000 points de code d’un octet chacun, 250 points de code de quatre octets chacun ou une autre combinaison de longueurs.
-
--   Un fichier texte UTF-8 ne contient pas d’index associant le rang de chaque point de code à sa position en octets.
-    À moins qu’un outil ne fournisse un tel index séparément, il faut parcourir une partie du texte pour accéder à un point de code par son rang, depuis le début ou depuis la fin selon le rang demandé.
-    En UTF-32, chaque point de code occupe quatre octets. On peut donc calculer directement sa position en octets, mais pas celle d’une grappe de graphèmes, qui peut contenir plusieurs points de code.
+-   Un fichier de texte brut UTF-8 ne fournit pas d’index reliant le rang d’un point de code à sa position en octets.
+    Un outil peut en construire un séparément.
+    Sans cet index, on peut accéder directement à un **octet** dont on connait la position.
+    Pour trouver le nᵉ **point de code**, il faut en général compter depuis le début, ou depuis la fin si le rang est donné à partir de la fin.
+    En UTF-32, chaque valeur scalaire occupe quatre octets : le point de code d’indice `i` (à partir de zéro) commence au décalage `4 * i` depuis le début du texte, après le BOM éventuel.
+    Ce calcul ne s’applique pas aux grappes de graphèmes, qui peuvent contenir plusieurs points de code.
 
 -   Compter les points de code encodés sur 1, 2, 3 ou 4 octets en UTF-8 ne suffit pas toujours à déterminer la largeur interne de la `str` compacte obtenue après décodage dans CPython.
-    Par exemple, `é` et `Ā` occupent chacun deux octets en UTF-8, mais `str` utilise respectivement une largeur de 1 et de 2 octets pour une chaine qui ne contient que l’un de ces points de code.
+    Par exemple, `é` (`U+00E9`) et `Ā` (`U+0100`) occupent chacun deux octets en UTF-8.
+    Dans CPython, `"é"` utilise un octet par point de code et `"Ā"` en utilise deux.
+    Dans `"éĀ"`, les deux points de code occupent deux octets chacun.
     En revanche, la présence d’un point de code encodé sur quatre octets en UTF-8 impose une largeur interne de quatre octets.
     Cette largeur ne donne pas à elle seule l’empreinte réelle de l’objet en mémoire vive.
 
@@ -184,7 +204,7 @@ En effet, 1’000 octets de texte UTF-8 peuvent représenter 1’000 points de
 ## Pourquoi UTF-8 exclut-il la plage `U+D800` à `U+DFFF` ?
 
 Unicode réserve cette plage aux _substituts_ d’UTF-16.
-Pour représenter un point de code supérieur à `U+FFFF`, UTF-16 utilise deux unités de 16 bits : la première est choisie dans la plage `D800` à `DBFF`, la seconde dans la plage `DC00` à `DFFF`.
+Pour représenter une valeur scalaire supérieure à `U+FFFF`, UTF-16 utilise deux unités de 16 bits : la première est comprise entre `0xD800` et `0xDBFF`, la seconde entre `0xDC00` et `0xDFFF`.
 C’est la paire qui représente le point de code.
 
 Par exemple, le caractère `😀` correspond au point de code `U+1F600`.
@@ -192,14 +212,20 @@ En UTF-16, il est représenté par les deux unités `D83D` et `DE00`.
 En UTF-8, le même point de code est encodé directement par les quatre octets `F0 9F 98 80`.
 
 Les points de code réservés aux substituts ne sont pas des valeurs scalaires Unicode.
-UTF-8 ne peut donc pas les encoder, même lorsqu’ils apparaissent l’un à la suite de l’autre.
+Pour passer d’UTF-16 à UTF-8, il faut donc interpréter les deux unités de la paire comme une seule valeur scalaire, puis encoder cette valeur.
+Encoder `D83D` et `DE00` séparément ne produirait pas de l’[UTF-8 valide](https://www.rfc-editor.org/rfc/rfc3629#section-3).
 C’est cette plage réservée que la bande rouge signale dans le schéma.
 
 ## Compter les points de code selon leur longueur en UTF-8
 
-Dans un texte UTF-8 valide, les premiers bits de chaque octet initial indiquent si le point de code occupe 1, 2, 3 ou 4 octets. Le script compte ces octets initiaux et ignore les octets de continuation, qui commencent par `10`.
+Dans un texte UTF-8 valide, les préfixes binaires `0`, `110`, `1110` et `11110` identifient respectivement les séquences de 1, 2, 3 et 4 octets.
+Le script compte un octet initial par point de code et ignore les octets de continuation, qui commencent par `10`.
 
-Pour l’exécuter, installe NumPy, enregistre le script dans `compter_utf8.py`, puis lance `python compter_utf8.py chemin/vers/fichier.txt` avec un fichier UTF-8 valide et non vide. Le script ne valide pas l’encodage. Si le fichier commence par un BOM, celui-ci est compté parmi les points de code encodés sur 3 octets.
+Pour l’exécuter, installe NumPy, enregistre le script dans `compter_utf8.py`, puis lance `python compter_utf8.py chemin/vers/fichier.txt`.
+Le script suppose que le fichier contient du texte UTF-8 valide : il ne vérifie pas la validité des séquences.
+Il compte un BOM initial comme une occurrence de `U+FEFF` sur 3 octets.
+L’exemple utilise `np.memmap` en lecture seule, ce qui nécessite un fichier non vide.
+Un fichier vide est bien du UTF-8 valide : les quatre décomptes sont alors nuls par définition.
 
 ```python
 import sys
@@ -217,13 +243,8 @@ code_point_counts = {
 print(code_point_counts)
 ```
 
-it.txt_part_0001_unicode_map.txt
-
-<https://www.swisstransfer.com/d/815a168d-d818-4da3-9c83-462211c2f58d>
-
-<https://data.statmt.org/cc-100/>
-
-<https://data.statmt.org/cc-100/it.txt.xz>
+Pour vérifier le résultat, un fichier contenant exactement `Aé€😀` (avec `é` précomposé, sans BOM ni saut de ligne) donne `1` dans chacune des quatre catégories.
+Pour essayer sur des données du [corpus CC-100](https://data.statmt.org/cc-100/), utilise un extrait du texte italien après avoir décompressé [l’archive `it.txt.xz`](https://data.statmt.org/cc-100/it.txt.xz).
 
 <https://symbl.cc/en/unicode/table/>
 
@@ -240,10 +261,11 @@ s1 = 1 * chr(181)
 s2 = 2 * chr(181)
 print(sys.getsizeof(s1), sys.getsizeof(s2))
 
-# Python9  74 75
-# Python10 74 75
-# Python11 74 75
-# Python12 61 59
+# CPython 64 bits : tailles des deux objets en octets
+# 3.9   74 75
+# 3.10  74 75
+# 3.11  74 75
+# 3.12  61 59
 
  -->
 
@@ -260,5 +282,5 @@ Chaque valeur scalaire Unicode peut être représentée, selon le format de stoc
 
 ## À voir aussi
 
--   Struct alignement
-  <https://youtu.be/63zGtiv89bA?t=193>
+-   Alignement des structures en mémoire
+    <https://youtu.be/63zGtiv89bA?t=193>

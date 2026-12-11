@@ -22,8 +22,9 @@ title: Calculer la taille d’une chaine en Python
     -   un signe diacritique combinant ;
     -   une espace ;
     -   un caractère de contrôle.
--   En Unicode, une _grappe de graphèmes_ est une suite d’un ou plusieurs points de code qui correspond généralement à ce qu’on perçoit comme un seul caractère.
-    Un même caractère perçu peut avoir plusieurs représentations.
+-   En Unicode, une _grappe de graphèmes_ est un segment d’un ou plusieurs points de code délimité par les [règles de segmentation d’Unicode].
+-   Elle correspond généralement à ce qu’on perçoit comme un seul caractère.
+    Mais un même caractère perçu peut avoir plusieurs représentations.
     Par exemple, `é` peut être représenté :
     -   par un seul point de code : `U+00E9` (lettre `é` précomposée) ;
     -   par une séquence de deux points de code : `U+0065` (lettre `e`) suivi de `U+0301` (accent aigu combinant).
@@ -39,6 +40,7 @@ Le [glossaire du Consortium Unicode] (en anglais) définit les termes utilisés 
 [table officielle des caractères Unicode]: https://www.unicode.org/charts/
 [table de caractères Unicode]: https://symbl.cc/fr/unicode/table/
 [glossaire du Consortium Unicode]: https://www.unicode.org/glossary/
+[règles de segmentation d’Unicode]: https://www.unicode.org/reports/tr29/#Grapheme_Cluster_Boundaries
 
 > N.B. Les 128 premiers points de code d’Unicode (`U+0000` à `U+007F`) correspondent aux 128 valeurs d’ASCII.
 
@@ -104,8 +106,7 @@ où
 Si CPython stocke séparément une représentation UTF-8 en cache, `sys.getsizeof()` compte aussi les octets de ce cache et son terminateur nul.
 La valeur renvoyée ne mesure pas l’empreinte réelle en mémoire vive, qui dépend aussi de la façon dont la mémoire est allouée.
 
-> N.B. En Python, la valeur du point de code le plus grand possible peut être obtenue avec la constante `sys.maxunicode`.
-> Pour les versions conventionnelles de Python, elle vaut `1’114’111 = 2²⁰ + 2¹⁶ - 1`.
+> N.B. Depuis CPython 3.3, `sys.maxunicode` vaut `0x10FFFF`, soit `1’114’111 = 2²⁰ + 2¹⁶ - 1` : c’est la valeur maximale d’un point de code Unicode.
 > Lors de mon essai avec [CircuitPython 8.2.9 sur Lolin S2 Mini], `sys.maxunicode` n’était pas disponible, mais `chr(1_114_111)` s’exécutait sans erreur.
 > CircuitPython est une implémentation dérivée de MicroPython.
 > La valeur `3.4.0` indiquée par `sys.version_info` correspond à la version du langage annoncée par cette implémentation ; la version de CircuitPython est `8.2.9`.
@@ -135,8 +136,8 @@ où
 -   T = Longueur totale des données encodées, en octets
 -   Oi = Nombre d’octets nécessaires pour encoder le iᵉ point de code
 
-En Python, `len(s.encode("utf-8"))` donne cette longueur.
-Elle ne comprend pas l’en-tête de l’objet `bytes` créé par `encode()`.
+En Python, `len(s.encode("utf-8"))` donne cette longueur, sans compter l’en-tête de l’objet `bytes` créé par `encode()`.
+Si `s` contient un point de code réservé aux substituts, `s.encode("utf-8")` lève une exception `UnicodeEncodeError`.
 
 > N.B. UTF-8 n’a pas besoin de BOM (_Byte Order Mark_) : l’ordre des octets est fixé par l’encodage.
 > La séquence `EF BB BF` peut être placée au début d’un fichier comme signature facultative pour signaler l’UTF-8, mais elle n’est pas nécessaire pour décoder le texte.
@@ -148,31 +149,35 @@ UCS
 
 Universal Character Set
 
-UCS2 : C'est un schéma de codage où chaque caractère Unicode est représenté sur 2 octets.
-Cela signifie qu'il peut représenter des caractères Unicode allant de U+0000 à U+FFFF, soit 65 536 caractères différents.
+UCS-2 : cet ancien encodage utilise une unité de 16 bits par caractère et ne représente pas les caractères au-delà de U+FFFF.
+Les 65’536 positions de cette plage incluent des points de code réservés aux substituts et des points de code non attribués.
 
-UCS4 : À l'inverse, UCS4 utilise 4 octets pour représenter chaque caractère Unicode.
-Cela permet de représenter l'ensemble de l'espace Unicode, allant de U+0000 à U+10FFFF, soit 1 114 112 caractères différents.
+UCS-4 : cet encodage utilise une unité de 32 bits et peut représenter toutes les valeurs scalaires Unicode.
+L’espace Unicode compte 1’114’112 points de code, dont certains ne sont pas attribués à des caractères.
 
 -->
 
 ## Conséquences des différences d’encodage
 
-On l’a vu, Python et UTF-8 sont passablement différents dans leur manière d’encoder les chaines de caractères.
+On l’a vu, la représentation interne des `str` compactes de CPython et l’encodage UTF-8 n’utilisent pas les mêmes largeurs de stockage.
 Voici quelques conséquences de ces différences.
 
--   On est obligé de lire entièrement une chaine UTF-8 si l’on veut :
+-   La taille totale d’un fichier UTF-8 en octets peut être connue sans lire son contenu.
+    En revanche, si l’on ne dispose pas déjà de ces informations, il faut parcourir les données pour :
 
-    -   Connaître la taille qu’elle prendra en mémoire.
-    -   Connaître le nombre de caractères qu’elle contient.
-    -   Connaître la position de tous les caractères.
+    -   connaitre le nombre de points de code ;
+    -   connaitre la position en octets de chaque point de code.
 
-En effet, si une chaine est enregistrée dans un fichier qui prend 1000 octets sur le disque, on ne peut pas savoir à l’avance s’il contient 1000 x 1 octets, 250 × 4 octets ou n’importe quelle autre combinaison avec des caractères codés sur 2 ou 3 octets.
+En effet, 1’000 octets de texte UTF-8 peuvent représenter 1’000 points de code d’un octet chacun, 250 points de code de quatre octets chacun ou une autre combinaison de longueurs.
 
--   L’accès à une position aléatoire dans une chaine UTF-8 est peu performant, puisqu’on ne connait la position d’un caractère qu’en lisant les caractères qui le précède.
-  Si cet aspect est important, on préfèrera utiliser UTF-32 qui enregistre tous les caractères sur 4 octets.
+-   Un fichier texte UTF-8 ne contient pas d’index associant le rang de chaque point de code à sa position en octets.
+    À moins qu’un outil ne fournisse un tel index séparément, il faut parcourir une partie du texte pour accéder à un point de code par son rang, depuis le début ou depuis la fin selon le rang demandé.
+    En UTF-32, chaque point de code occupe quatre octets. On peut donc calculer directement sa position en octets, mais pas celle d’une grappe de graphèmes, qui peut contenir plusieurs points de code.
 
--   On ne peut pas calculer la taille en mémoire vive en connaissant le nombre de caractères codés sur 1, 2, 3 ou 4 octets en UTF-8 parce que Python n’utilise pas les mêmes tailles pour les mêmes points de code comme on l’a vu dans les tableaux ci-dessus et sur la figure suivante.
+-   Compter les points de code encodés sur 1, 2, 3 ou 4 octets en UTF-8 ne suffit pas toujours à déterminer la largeur interne de la `str` compacte obtenue après décodage dans CPython.
+    Par exemple, `é` et `Ā` occupent chacun deux octets en UTF-8, mais `str` utilise respectivement une largeur de 1 et de 2 octets pour une chaine qui ne contient que l’un de ces points de code.
+    En revanche, la présence d’un point de code encodé sur quatre octets en UTF-8 impose une largeur interne de quatre octets.
+    Cette largeur ne donne pas à elle seule l’empreinte réelle de l’objet en mémoire vive.
 
 ![Nombre d’octets nécessaires pour stocker les points de code : comparaison entre CPython et UTF-8](cpython-utf8.svg)
 
@@ -240,8 +245,6 @@ print(sys.getsizeof(s1), sys.getsizeof(s2))
 # Python11 74 75
 # Python12 61 59
 
-Note that every string in Python takes additional 49-80 bytes of memory, where it stores supplementary information, such as hash, length, length in bytes, encoding type and string flags.
-That's why an empty string takes 49 bytes of memory.
  -->
 
 :::

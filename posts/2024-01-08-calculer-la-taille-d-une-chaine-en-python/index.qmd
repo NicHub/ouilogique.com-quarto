@@ -180,19 +180,26 @@ Python  |_________1 B_________|__________2 B___________|____4 B____|
  UTF-8  |____1 B___|_________2 B__________|____3 B_____|____4 B____|
 ```
 
-##
+## Compter les points de code selon leur longueur en UTF-8
+
+Dans un texte UTF-8 valide, les premiers bits de chaque octet initial indiquent si le point de code occupe 1, 2, 3 ou 4 octets. Le script compte ces octets initiaux et ignore les octets de continuation, qui commencent par `10`.
+
+Pour l’exécuter, installe NumPy, enregistre le script dans `compter_utf8.py`, puis lance `python compter_utf8.py chemin/vers/fichier.txt` avec un fichier UTF-8 valide et non vide. Le script ne valide pas l’encodage. Si le fichier commence par un BOM, celui-ci est compté parmi les points de code encodés sur 3 octets.
 
 ```python
+import sys
+
 import numpy as np
-fname = "./test_files/it.txt_part_0001.txt"
+
+fname = sys.argv[1]
 content = np.memmap(fname, dtype="uint8", mode="r")
-byte_counters = {
-    "1-B": np.count_nonzero(content >> 7 == 0b0),
-    "2-B": np.count_nonzero(content >> 5 == 0b110),
-    "3-B": np.count_nonzero(content >> 4 == 0b1110),
-    "4-B": np.count_nonzero(content >> 3 == 0b11110),
+code_point_counts = {
+    "1-byte-code-point-count": np.count_nonzero((content >> 7) == 0b0),
+    "2-byte-code-point-count": np.count_nonzero((content >> 5) == 0b110),
+    "3-byte-code-point-count": np.count_nonzero((content >> 4) == 0b1110),
+    "4-byte-code-point-count": np.count_nonzero((content >> 3) == 0b11110),
 }
-print(byte_counters)
+print(code_point_counts)
 ```
 
 it.txt_part_0001_unicode_map.txt
